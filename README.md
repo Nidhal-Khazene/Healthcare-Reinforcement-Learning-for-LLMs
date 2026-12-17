@@ -58,6 +58,7 @@ This project implements **Option 2 (Healthcare)** from Lab 04:
 ├── AGENTS.md                        # Project guidelines & lab constraints
 ├── README.md                        # Project overview, metrics, examples, run guide
 ├── requirements.txt                 # Python dependencies
+├── lab04_grpo_pubmedqa.ipynb        # Executed Part A Colab notebook (GRPO training, curves, log)
 ├── lab/
 │   └── TP_ING5_GenAI_4.pdf          # Official Lab 04 specification
 ├── backend/
@@ -88,33 +89,44 @@ This project implements **Option 2 (Healthcare)** from Lab 04:
 
 ## 3. Before / After RL Training Results
 
-> **Note:** Replace the placeholder values below with the exact baseline and post-GRPO evaluation metrics recorded in the Part A executed notebook.
+Results recorded from the executed Part A notebook ([`lab04_grpo_pubmedqa.ipynb`](lab04_grpo_pubmedqa.ipynb)) on **PubMedQA (`pqa_labeled`, 1,000 samples)**:
+- **Splits:** Train = `700` | Validation = `100` | Test = `200` (test label distribution: `yes`: 113, `no`: 69, `maybe`: 18)
 
-| Model / Stage | Dataset Split | Reward Function | Accuracy / Mean Reward | Notes |
-| --- | --- | --- | --- | --- |
-| Base model (`Qwen/Qwen2.5-0.5B-Instruct`, before GRPO) | PubMedQA Test | Option 2 Exact Match (`0`/`1`) | `TBD` *(from Part A notebook)* | Zero-shot baseline before RL |
-| **RL-Trained Model (`tahabelachi/pubmedqa-grpo-qwen0.5b`, after GRPO)** | PubMedQA Test | Option 2 Exact Match (`0`/`1`) | `TBD` *(from Part A notebook)* | Best hyperparameter setup evaluated once on test set |
+| Model / Stage | Dataset Split | Reward Function | Test Accuracy / Mean Reward | Valid-Format Rate | Notes |
+| --- | --- | --- | :---: | :---: | --- |
+| Base model (`Qwen/Qwen2.5-0.5B-Instruct`, before GRPO) | PubMedQA Test (`n=200`) | Option 2 Exact Match (`0`/`1`) | **0.26** (26.0%) | 0.66 (66.0%) | Zero-shot baseline before RL (Val acc: `0.26`) |
+| **RL-Trained Model (`tahabelachi/pubmedqa-grpo-qwen0.5b`, after GRPO)** | PubMedQA Test (`n=200`) | Option 2 Exact Match (`0`/`1`) | **0.67** (67.0%) | **1.00** (100.0%) | Best setup (`r4_gens4`: `lr=1e-5`, `gens=4`, `rank=16`, `steps=100`), evaluated once on test set (+41.0 pp) |
+
+### Hyperparameter Tuning & Experiments Log
+
+| Run | Learning Rate | Generations (`gens`) | LoRA Rank | Steps | Final Train Reward | Validation Accuracy |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `r1_lr2e-5` | `2e-5` | 8 | 16 | 100 | 0.620 | 0.53 |
+| `r2_lr5e-5` | `5e-5` | 8 | 16 | 100 | 0.620 | 0.53 |
+| `r3_lr1e-5` | `1e-5` | 8 | 16 | 100 | 0.637 | 0.58 |
+| **`r4_gens4` (Best)** | **`1e-5`** | **4** | **16** | **100** | **0.595** | **0.64** |
 
 ---
 
 ## 4. Five Examples (Including Failures)
 
-The following five examples were run directly through our locally loaded RL-trained model (`tahabelachi/pubmedqa-grpo-qwen0.5b`) using greedy decoding (`do_sample=False`). You may also replace or supplement these with the 5 examples printed from your Part A test-split notebook.
+The following five test-set examples are taken directly from the executed Part A evaluation in [`lab04_grpo_pubmedqa.ipynb`](lab04_grpo_pubmedqa.ipynb):
 
-| # | Medical Research Question | Ground Truth | Model Prediction | Option 2 Reward | Outcome & Model Rationale Summary |
+| # | Medical Research Question (PubMedQA Test) | Ground Truth | Model Output | Option 2 Reward | Outcome |
 | --- | --- | :---: | :---: | :---: | --- |
-| 1 | *Do mitochondria play a role in remodelling lace plant leaves during programmed cell death?* | `yes` | **`yes`** | **1** | **Correct.** Correctly identified mitochondrial aggregation around the nucleus and decreased membrane potential during early PCD. |
-| 2 | *Does daily low-dose aspirin significantly reduce primary cardiovascular disease events in healthy older adults without prior CVD?* | `no` | **`no`** | **1** | **Correct.** Noted that aspirin did not significantly reduce primary CVD events and significantly increased major hemorrhage risk. |
-| 3 | *Does vitamin D monotherapy consistently prevent hip fractures in community-dwelling older adults?* | `maybe` | **`no`** | **0** | **Failure (`maybe` → `no`).** The model over-committed to `no` despite summarizing the mixed/uncertain evidence across institutionalized vs. community cohorts — a classic PubMedQA `maybe` boundary error. |
-| 4 | *Is early administration of broad-spectrum intravenous antibiotics associated with reduced in-hospital mortality in septic shock?* | `yes` | **`yes`** | **1** | **Correct.** Cited that administering broad-spectrum antibiotics within the first hour significantly improved survival in septic shock. |
-| 5 | *Does arthroscopic debridement provide superior pain relief compared with placebo surgery in patients with knee osteoarthritis?* | `no` | **`no`** | **1** | **Correct.** Correctly noted no significant difference in pain relief versus placebo over 24 months. |
+| 1 | *Can nonproliferative breast disease and proliferative breast disease without atypia be distinguished by fine-needle aspiration cytology?* | `no` | `<answer>no</answer>` | **1** | **OK** |
+| 2 | *Blunt trauma in intoxicated patients: is computed tomography of the abdomen always necessary?* | `no` | `<answer>no</answer>` | **1** | **OK** |
+| 3 | *Does loss of consciousness predict neuropsychological decrements after concussion?* | `no` | `<answer>no</answer>` | **1** | **OK** |
+| 4 | *Does aerobic fitness influence microvascular function in healthy adults at risk of developing Type 2 diabetes?* | `maybe` | `<answer>no</answer>` | **0** | **FAIL (`maybe` → `no`)** — Model over-committed to `no` on an inconclusive/mixed-evidence `maybe` case. |
+| 5 | *Do prerecorded lecture VODcasts affect lecture attendance of first-yearpre-clinical Graduate Entry to Medicine students?* | `no` | `<answer>yes</answer>` | **0** | **FAIL (`no` → `yes`)** — Model misclassified the abstract conclusion as `yes` instead of `no`. |
 
 ---
 
-## 5. Live App / 1-Minute Demo Video
+## 5. Live App / 1-Minute Demo Video & Deliverables
 
+- **Executed Training Notebook:** [`lab04_grpo_pubmedqa.ipynb`](lab04_grpo_pubmedqa.ipynb) (includes reward curves, before/after metrics, experiments log, and 5 test examples)
 - **Trained Model on Hugging Face Hub:** https://huggingface.co/tahabelachi/pubmedqa-grpo-qwen0.5b
-- **1-Minute Demo Video / Live Link:** *(Add your recorded demo video link here after recording locally)*
+- **1-Minute Demo Video (Google Drive):** https://drive.google.com/drive/u/1/folders/12Oj8IuSjbuqXIHPGpifaR_ZaeVWgRiig
 
 ---
 
@@ -128,8 +140,8 @@ The following five examples were run directly through our locally loaded RL-trai
 ### Step 1: Clone & Install Dependencies
 
 ```bash
-git clone <your-github-repo-url>
-cd Lab4
+git clone https://github.com/Nidhal-Khazene/Healthcare-Reinforcement-Learning-for-LLMs.git
+cd Healthcare-Reinforcement-Learning-for-LLMs
 
 python3 -m venv .venv
 source .venv/bin/activate   # On Windows: .venv\Scripts\activate
