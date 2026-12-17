@@ -1,0 +1,20 @@
+# Web Backend
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.9.0
+
+# Frontend
+streamlit>=1.50.0
+requests>=2.32.0
+pandas>=2.2.0
+
+# Local Hugging Face Model Inference (tahabelachi/pubmedqa-grpo-qwen0.5b)
+torch>=2.4.0
+transformers>=4.46.0
+accelerate>=1.0.0
+safetensors>=0.4.5
+huggingface_hub>=0.26.0
+
+# Testing
+pytest>=8.3.0
+httpx>=0.27.0
